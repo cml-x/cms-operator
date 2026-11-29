@@ -1,0 +1,57 @@
+# Every option that renders something more, so each template branch is rendered by the checks.
+fullnameOverride: cms
+image:
+  tag: "797ad7d0"
+imagePullSecrets:
+  - name: registry
+replicas: 2
+serviceAccount:
+  name: cms-operator
+  annotations:
+    example.com/role: operator
+rbac:
+  aggregateToDefaultRoles: false
+logging:
+  level: debug
+  format: console
+metrics:
+  port: 9443
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: prometheus
+  networkPolicy:
+    enabled: true
+extraArgs:
+  - --enable-http2
+extraEnv:
+  - name: GOMAXPROCS
+    value: "2"
+podAnnotations:
+  example.com/scrape: "false"
+podLabels:
+  team: messaging
+priorityClassName: system-cluster-critical
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: platform
+    effect: NoSchedule
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: cms-operator
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: cms-operator

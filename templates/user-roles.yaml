@@ -1,0 +1,32 @@
+{{/*
+The rights of people on CMS resources, in three levels. With rbac.aggregateToDefaultRoles they
+join the Kubernetes roles admin, edit and view: a namespace administrator manages its Clusters,
+Users and Topics without a binding of its own.
+*/}}
+{{- $fullname := include "cms-operator.fullname" . -}}
+{{- $resources := list "clusters" "users" "topics" "usergroups" -}}
+{{- $statuses := list "clusters/status" "users/status" "topics/status" "usergroups/status" -}}
+{{- $levels := list
+  (dict "name" "admin" "aggregate" "admin" "verbs" (list "*"))
+  (dict "name" "editor" "aggregate" "edit" "verbs" (list "create" "delete" "get" "list" "patch" "update" "watch"))
+  (dict "name" "viewer" "aggregate" "view" "verbs" (list "get" "list" "watch"))
+-}}
+{{- range $levels }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-{{ .name }}
+  labels:
+    {{- include "cms-operator.labels" $ | nindent 4 }}
+    {{- if $.Values.rbac.aggregateToDefaultRoles }}
+    rbac.authorization.k8s.io/aggregate-to-{{ .aggregate }}: "true"
+    {{- end }}
+rules:
+  - apiGroups: [messaging.camelx.io]
+    resources: {{ toJson $resources }}
+    verbs: {{ toJson .verbs }}
+  - apiGroups: [messaging.camelx.io]
+    resources: {{ toJson $statuses }}
+    verbs: [get]
+{{- end }}

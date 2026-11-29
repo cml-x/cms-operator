@@ -1,0 +1,16 @@
+# What belongs to the repository rather than to the chart. Helm applies these rules when it
+# loads the directory, not only when it packages it, so anything a workflow drops here — a
+# downloaded binary, a render, a package — is neither shipped nor able to break a render.
+.git/
+.gitignore
+.helmignore
+.github/
+ci/
+dist/
+*.tgz
+*.rendered.yaml
+
+# Tools a workflow may fetch into the working directory.
+kubeconform*
+*.tar.gz
+scripts/

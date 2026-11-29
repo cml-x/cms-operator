@@ -1,0 +1,5 @@
+# CRDs installed some other way, and no metrics.
+crds:
+  install: false
+metrics:
+  enabled: false

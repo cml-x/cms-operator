@@ -1,0 +1,25 @@
+The CMS operator {{ include "cms-operator.image" . }} runs in {{ .Release.Namespace }}.
+
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "cms-operator.fullname" . }}
+
+It acts in every namespace. A first cluster, on a SQLite file:
+
+  kubectl apply -n <namespace> -f - <<EOF
+  apiVersion: messaging.camelx.io/v1alpha1
+  kind: Cluster
+  metadata:
+    name: events
+  spec:
+    image: ghcr.io/cml-x/nisshi:98709749-1795931573
+    storage:
+      file:
+        volume:
+          claim:
+            size: 20Gi
+  EOF
+
+  kubectl get clusters.messaging.camelx.io -A -o wide
+{{- if and .Values.crds.install .Values.crds.keep }}
+
+The CRDs stay when the release is uninstalled, and with them every Cluster, User and Topic.
+{{- end }}

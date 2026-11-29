@@ -1,0 +1,22 @@
+apiVersion: v2
+name: cms-operator
+description: >-
+  The operator of CMS, the Camel Messaging Service: Kafka clusters, their users and their topics
+  as Kubernetes resources (Cluster, User, Topic) of the group messaging.camelx.io, with their
+  lifecycle in their status.
+type: application
+version: 0.1.0
+# The image tag of the operator this chart installs: a git tag, or the short commit of the
+# pipeline that published it. The CRDs and the role in files/ come from that same commit.
+appVersion: "797ad7d0"
+# The CRDs validate their spec with CEL rules.
+kubeVersion: ">=1.29.0-0"
+keywords:
+  - kafka
+  - messaging
+  - operator
+  - cms
+sources:
+  - https://gitlab.com/intergrations/cmlx/kubernates-cms-operator
+maintainers:
+  - name: Stack Orchestra

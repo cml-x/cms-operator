@@ -1,0 +1,96 @@
+name: chart
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The chart is linted and rendered against each value set in ci/, so a chart that cannot
+  # produce valid manifests never reaches a tag.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.19.0
+
+      - name: Lint
+        run: |
+          set -euo pipefail
+          for values in ci/*-values.yaml; do
+            helm lint . --strict -f "$values"
+          done
+
+      - name: Check the rendered manifests are valid Kubernetes objects
+        run: |
+          set -euo pipefail
+          # Fetched outside the working directory: the repository root is the chart, and helm
+          # refuses to load a chart holding a file over 5 MB.
+          curl -sSLo "$RUNNER_TEMP/kubeconform.tar.gz" \
+            https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz
+          tar -xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP" kubeconform
+          for values in ci/*-values.yaml; do
+            echo "::group::$(basename "$values")"
+            # The ServiceMonitor is a Prometheus operator kind: its schema is fetched too.
+            helm template cms-operator . -n cms-operator-system -f "$values" | "$RUNNER_TEMP/kubeconform" \
+              -strict -ignore-missing-schemas -summary -kubernetes-version 1.29.0 \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+            echo "::endgroup::"
+          done
+
+  # A tag publishes that version, and only if it matches the one in Chart.yaml.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.19.0
+
+      - name: Check the tag matches Chart.yaml
+        id: version
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          declared="$(helm show chart . | awk '/^version:/ {print $2}')"
+          if [ "$declared" != "$version" ]; then
+            echo "::error::tag says $version, Chart.yaml says $declared"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to the registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io \
+            --username "${{ github.actor }}" --password-stdin
+
+      - name: Package and push
+        run: |
+          set -euo pipefail
+          helm package . --destination dist
+          helm push "dist/cms-operator-${{ steps.version.outputs.version }}.tgz" \
+            "oci://ghcr.io/${{ github.repository_owner }}/charts"
+
+      - name: Say where it landed
+        run: |
+          {
+            echo "### Published"
+            echo '```'
+            echo "oci://ghcr.io/${{ github.repository_owner }}/charts/cms-operator:${{ steps.version.outputs.version }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

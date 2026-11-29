@@ -1,0 +1,747 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: clusters.messaging.camelx.io
+spec:
+  group: messaging.camelx.io
+  names:
+    categories:
+    - camelx
+    kind: Cluster
+    listKind: ClusterList
+    plural: clusters
+    singular: cluster
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.readyReplicas
+      name: Brokers
+      type: integer
+    - jsonPath: .status.storage
+      name: Storage
+      type: string
+    - jsonPath: .status.securityMode
+      name: Security
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.bootstrapServers
+      name: Bootstrap
+      priority: 1
+      type: string
+    - jsonPath: .status.adminSecretName
+      name: Admin
+      priority: 1
+      type: string
+    - jsonPath: .status.unmanagedTopics
+      name: Unmanaged
+      priority: 1
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Cluster is a cluster of Kafka-compatible brokers.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of Cluster
+            properties:
+              clusterId:
+                description: |-
+                  clusterId is the id under which the storage holds the data of this cluster.
+                  A cluster created again with the same id on the same storage finds its topics, messages and users.
+                  It defaults to <namespace>-<name> and cannot be changed.
+                maxLength: 255
+                minLength: 1
+                pattern: ^[a-zA-Z0-9][a-zA-Z0-9._-]*$
+                type: string
+              deletion:
+                default: {}
+                description: deletion says what deleting this Cluster does to its
+                  data and to the resources that refer to it.
+                properties:
+                  dependents:
+                    default: Block
+                    description: dependents says what happens to the Users, Topics
+                      and UserGroups that refer to the cluster.
+                    enum:
+                    - Block
+                    - Cascade
+                    - Orphan
+                    type: string
+                  storage:
+                    default: Retain
+                    description: |-
+                      storage says what happens to the data. Delete runs only when the annotation
+                      messaging.camelx.io/confirm-delete of the Cluster holds its cluster id.
+                    enum:
+                    - Retain
+                    - Delete
+                    type: string
+                type: object
+              image:
+                description: image is the broker image.
+                maxLength: 1024
+                minLength: 1
+                type: string
+              imagePullSecrets:
+                description: imagePullSecrets are the Secrets that pull the broker
+                  image.
+                items:
+                  description: LocalObjectReference names an object in the namespace
+                    of the resource that holds the reference.
+                  properties:
+                    name:
+                      description: name of the object.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                maxItems: 8
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              replicas:
+                default: 1
+                description: 'replicas is the number of brokers. Brokers keep no state:
+                  they share the storage.'
+                format: int32
+                minimum: 1
+                type: integer
+              resources:
+                description: resources are the compute resources of each broker.
+                properties:
+                  claims:
+                    description: |-
+                      Claims lists the names of resources, defined in spec.resourceClaims,
+                      that are used by this container.
+
+                      This field depends on the
+                      DynamicResourceAllocation feature gate.
+
+                      This field is immutable. It can only be set for containers.
+                    items:
+                      description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                      properties:
+                        name:
+                          description: |-
+                            Name must match the name of one entry in pod.spec.resourceClaims of
+                            the Pod where this field is used. It makes that resource available
+                            inside a container.
+                          type: string
+                        request:
+                          description: |-
+                            Request is the name chosen for a request in the referenced claim.
+                            If empty, everything from the claim is made available, otherwise
+                            only the result of this request.
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  limits:
+                    additionalProperties:
+                      anyOf:
+                      - type: integer
+                      - type: string
+                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                      x-kubernetes-int-or-string: true
+                    description: |-
+                      Limits describes the maximum amount of compute resources allowed.
+                      More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                    type: object
+                  requests:
+                    additionalProperties:
+                      anyOf:
+                      - type: integer
+                      - type: string
+                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                      x-kubernetes-int-or-string: true
+                    description: |-
+                      Requests describes the minimum amount of compute resources required.
+                      If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                      otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                      More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                    type: object
+                type: object
+              security:
+                description: |-
+                  security is how connections are protected. Without it, the cluster accepts any client
+                  that reaches it, in clear text.
+                properties:
+                  scram:
+                    description: scram makes the brokers require a login. Without
+                      tls, passwords are not protected on the network.
+                    properties:
+                      admin:
+                        default: {}
+                        description: admin is the account that the operator manages
+                          users and topics with.
+                        properties:
+                          secretName:
+                            description: |-
+                              secretName is the Secret, of type kubernetes.io/basic-auth, that holds the user name and
+                              the password of the account. A Secret of that name that exists is used as it is; otherwise
+                              the operator creates it with a random password. It defaults to <cluster>-admin.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          username:
+                            default: admin
+                            description: username of the account, when the operator
+                              creates the Secret.
+                            maxLength: 255
+                            minLength: 1
+                            pattern: ^[a-zA-Z0-9._@-]+$
+                            type: string
+                        type: object
+                      mechanisms:
+                        default:
+                        - SCRAM-SHA-512
+                        description: mechanisms are the SCRAM mechanisms of the administrator
+                          account, and the default of users.
+                        items:
+                          description: ScramMechanism is a SASL mechanism of the SCRAM
+                            family that the broker accepts.
+                          enum:
+                          - SCRAM-SHA-256
+                          - SCRAM-SHA-512
+                          type: string
+                        maxItems: 2
+                        minItems: 1
+                        type: array
+                        x-kubernetes-list-type: set
+                    type: object
+                  tls:
+                    description: tls makes the brokers serve TLS.
+                    properties:
+                      issuerRef:
+                        description: issuerRef names a cert-manager issuer. The operator
+                          asks it for the certificate and keeps it renewed.
+                        properties:
+                          group:
+                            default: cert-manager.io
+                            description: group of the issuer.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          kind:
+                            default: Issuer
+                            description: kind of the issuer.
+                            enum:
+                            - Issuer
+                            - ClusterIssuer
+                            type: string
+                          name:
+                            description: name of the issuer.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      secretRef:
+                        description: |-
+                          secretRef names a Secret of type kubernetes.io/tls, with tls.crt, tls.key and ca.crt.
+                          The certificate must name <cluster>.<namespace>.svc.
+                        properties:
+                          name:
+                            description: name of the object.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of secretRef and issuerRef must be set
+                      rule: has(self.secretRef) != has(self.issuerRef)
+                type: object
+              storage:
+                description: storage is where the cluster keeps its data.
+                properties:
+                  file:
+                    description: file stores the data in a SQLite file on a volume.
+                      One broker.
+                    properties:
+                      volume:
+                        description: volume is the volume that holds the file.
+                        properties:
+                          claim:
+                            description: claim asks the operator to create a volume
+                              claim, named <cluster>-data.
+                            properties:
+                              size:
+                                anyOf:
+                                - type: integer
+                                - type: string
+                                description: size of the volume.
+                                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                x-kubernetes-int-or-string: true
+                              storageClassName:
+                                description: storageClassName is the storage class
+                                  of the volume. Without it, the default class is
+                                  used.
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                            required:
+                            - size
+                            type: object
+                            x-kubernetes-validations:
+                            - message: storageClassName cannot be changed
+                              rule: has(self.storageClassName) == has(oldSelf.storageClassName)
+                                && (!has(self.storageClassName) || self.storageClassName
+                                == oldSelf.storageClassName)
+                          emptyDir:
+                            description: 'emptyDir keeps the data in the pod: it is
+                              lost when the pod is replaced.'
+                            properties:
+                              sizeLimit:
+                                anyOf:
+                                - type: integer
+                                - type: string
+                                description: sizeLimit is the most that the volume
+                                  may hold.
+                                pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                                x-kubernetes-int-or-string: true
+                            type: object
+                          existingClaim:
+                            description: existingClaim names a volume claim that exists.
+                              The operator never deletes it.
+                            properties:
+                              name:
+                                description: name of the object.
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                            required:
+                            - name
+                            type: object
+                            x-kubernetes-validations:
+                            - message: existingClaim cannot be changed
+                              rule: self == oldSelf
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of claim, existingClaim and emptyDir
+                            must be set
+                          rule: '(has(self.claim) ? 1 : 0) + (has(self.existingClaim)
+                            ? 1 : 0) + (has(self.emptyDir) ? 1 : 0) == 1'
+                        - message: the volume source cannot be changed
+                          rule: has(self.claim) == has(oldSelf.claim) && has(self.existingClaim)
+                            == has(oldSelf.existingClaim) && has(self.emptyDir) ==
+                            has(oldSelf.emptyDir)
+                    required:
+                    - volume
+                    type: object
+                  postgres:
+                    description: postgres stores the data in a PostgreSQL database.
+                    properties:
+                      credentialsSecretRef:
+                        description: credentialsSecretRef names the Secret of the
+                          role that the brokers connect with.
+                        properties:
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          passwordKey:
+                            default: password
+                            description: passwordKey is the key of the Secret that
+                              holds the password.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          usernameKey:
+                            default: username
+                            description: usernameKey is the key of the Secret that
+                              holds the user name.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      database:
+                        description: database is the name of the database.
+                        maxLength: 63
+                        minLength: 1
+                        type: string
+                        x-kubernetes-validations:
+                        - message: database cannot be changed
+                          rule: self == oldSelf
+                      host:
+                        description: host of the server.
+                        maxLength: 253
+                        minLength: 1
+                        pattern: ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$
+                        type: string
+                      migrationCredentialsSecretRef:
+                        description: |-
+                          migrationCredentialsSecretRef names the Secret of a role that may change the schema.
+                          With it, a Job creates or updates the schema with that role, and the brokers run with a
+                          role that only reads and writes rows. Without it, the brokers' role must own the schema.
+                        properties:
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          passwordKey:
+                            default: password
+                            description: passwordKey is the key of the Secret that
+                              holds the password.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          usernameKey:
+                            default: username
+                            description: usernameKey is the key of the Secret that
+                              holds the user name.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      port:
+                        default: 5432
+                        description: port of the server.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                    required:
+                    - credentialsSecretRef
+                    - database
+                    - host
+                    type: object
+                  s3:
+                    description: s3 stores the data in a bucket, on AWS or on a store
+                      that is compatible with S3.
+                    properties:
+                      bucket:
+                        description: bucket is the name of the bucket.
+                        maxLength: 63
+                        minLength: 3
+                        pattern: ^[a-z0-9][a-z0-9.-]*[a-z0-9]$
+                        type: string
+                        x-kubernetes-validations:
+                        - message: bucket cannot be changed
+                          rule: self == oldSelf
+                      credentialsSecretRef:
+                        description: |-
+                          credentialsSecretRef names the Secret that holds the access key. The broker reads it;
+                          the operator does not.
+                        properties:
+                          accessKeyIdKey:
+                            default: AWS_ACCESS_KEY_ID
+                            description: accessKeyIdKey is the key of the Secret that
+                              holds the access key id.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          name:
+                            description: name of the Secret.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          secretAccessKeyKey:
+                            default: AWS_SECRET_ACCESS_KEY
+                            description: secretAccessKeyKey is the key of the Secret
+                              that holds the secret access key.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      endpoint:
+                        description: |-
+                          endpoint is the URL of a store that is compatible with S3. Without it, AWS is used.
+                          The store must accept conditional writes and range reads.
+                        maxLength: 2048
+                        pattern: ^https?://[^\s/?#]+/?$
+                        type: string
+                      maintenanceInterval:
+                        description: |-
+                          maintenanceInterval is how often a broker applies retention. It defaults to the broker's
+                          own interval, 10 minutes.
+                        type: string
+                        x-kubernetes-validations:
+                        - message: maintenanceInterval must be at least 1s
+                          rule: duration(self) >= duration('1s')
+                      region:
+                        description: region of the bucket.
+                        maxLength: 64
+                        minLength: 1
+                        type: string
+                    required:
+                    - bucket
+                    - credentialsSecretRef
+                    - region
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: exactly one of file, s3 and postgres must be set
+                  rule: '(has(self.file) ? 1 : 0) + (has(self.s3) ? 1 : 0) + (has(self.postgres)
+                    ? 1 : 0) == 1'
+                - message: the storage type cannot be changed
+                  rule: has(self.file) == has(oldSelf.file) && has(self.s3) == has(oldSelf.s3)
+                    && has(self.postgres) == has(oldSelf.postgres)
+              topics:
+                default: {}
+                description: topics sets how the cluster treats topics.
+                properties:
+                  autoCreate:
+                    default: false
+                    description: autoCreate lets the brokers create a topic that a
+                      client asks for and that does not exist.
+                    type: boolean
+                type: object
+            required:
+            - image
+            - storage
+            type: object
+            x-kubernetes-validations:
+            - message: 'clusterId cannot be set, changed or removed after creation:
+                the data of a cluster is stored under its id'
+              rule: has(self.clusterId) == has(oldSelf.clusterId) && (!has(self.clusterId)
+                || self.clusterId == oldSelf.clusterId)
+            - message: 'file storage has a single writer: replicas must be 1'
+              rule: '!has(self.storage.file) || !has(self.replicas) || self.replicas
+                == 1'
+            - message: 'scram needs a storage that outlives a pod: it cannot be used
+                with an emptyDir volume'
+              rule: '!(has(self.security) && has(self.security.scram) && has(self.storage.file)
+                && has(self.storage.file.volume.emptyDir))'
+          status:
+            description: status defines the observed state of Cluster
+            properties:
+              adminSecretName:
+                description: adminSecretName is the Secret that holds the administrator
+                  account.
+                type: string
+              bootstrapServers:
+                description: bootstrapServers is the address that clients connect
+                  to, as host:port.
+                type: string
+              clusterId:
+                description: clusterId is the id under which the storage holds the
+                  data of this cluster.
+                type: string
+              conditions:
+                description: |-
+                  conditions are the steps of the life of the cluster, in order: StorageReady, TLSReady,
+                  Bootstrapped, BrokersReady, and Ready, which sums them up. Insecure, DeletionBlocked and
+                  UpgradePending are not steps.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              image:
+                description: image is the image that the brokers run.
+                type: string
+              observedGeneration:
+                description: observedGeneration is the generation of the spec that
+                  this status describes.
+                format: int64
+                type: integer
+              phase:
+                description: |-
+                  phase is where the cluster is in its life: Pending, Provisioning, Bootstrapping, Ready,
+                  Degraded or Deleting. The conditions say why.
+                enum:
+                - Pending
+                - Provisioning
+                - Bootstrapping
+                - Ready
+                - Degraded
+                - Deleting
+                type: string
+              readyReplicas:
+                description: readyReplicas is the number of brokers that accept connections.
+                format: int32
+                type: integer
+              resources:
+                description: resources are the objects that the cluster is made of
+                  or depends on, each with its state.
+                items:
+                  description: ResourceStatus is the state of an object that a cluster
+                    is made of or depends on.
+                  properties:
+                    kind:
+                      description: kind of the object.
+                      type: string
+                    message:
+                      description: message says what the object waits for or why it
+                        failed.
+                      type: string
+                    name:
+                      description: name of the object.
+                      type: string
+                    state:
+                      description: 'state of the object: Ready, Pending, Failed or
+                        Missing.'
+                      enum:
+                      - Ready
+                      - Pending
+                      - Failed
+                      - Missing
+                      type: string
+                  required:
+                  - kind
+                  - name
+                  - state
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - kind
+                - name
+                x-kubernetes-list-type: map
+              secrets:
+                description: 'secrets are the Secrets of the cluster: what each holds,
+                  the keys to read, and who made it.'
+                items:
+                  description: 'SecretStatus names a Secret that a resource reads
+                    or writes: where to find a credential.'
+                  properties:
+                    createdBy:
+                      description: |-
+                        createdBy is operator for a Secret that the operator wrote, cert-manager for a certificate
+                        that cert-manager issues, and user for a Secret that the operator was given.
+                      type: string
+                    holds:
+                      description: |-
+                        holds is what the Secret is for: admin-account, certificate, storage-credentials,
+                        storage-url, password or connection.
+                      type: string
+                    keys:
+                      description: keys are the keys of the Secret that hold it.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    name:
+                      description: name of the Secret, in the namespace of the resource.
+                      type: string
+                  required:
+                  - createdBy
+                  - holds
+                  - name
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              securityMode:
+                description: securityMode is none, tls, scram or tls+scram.
+                type: string
+              storage:
+                description: 'storage is the type of the storage: file, s3 or postgres.'
+                type: string
+              unmanagedTopics:
+                description: unmanagedTopics is the number of topics of the cluster
+                  that no Topic declares.
+                format: int32
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: 'the name of a Cluster is also the name of its Service: at most
+            40 characters, lower case letters, digits and ''-'', starting with a letter'
+          rule: self.metadata.name.size() <= 40 && self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$')
+    served: true
+    storage: true
+    subresources:
+      status: {}

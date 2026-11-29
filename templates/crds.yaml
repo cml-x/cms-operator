@@ -1,0 +1,18 @@
+{{/*
+The CRDs are templates rather than files of crds/: Helm installs crds/ once and never upgrades
+it, and these CRDs change with the operator. They are kept on uninstall unless crds.keep is
+false, since deleting one deletes every resource of its kind.
+*/}}
+{{- if .Values.crds.install }}
+{{- range $path, $_ := .Files.Glob "files/crds/*.yaml" }}
+{{- $crd := include "cms-operator.file" (dict "root" $ "path" $path) | fromJson }}
+{{- $annotations := default (dict) $crd.metadata.annotations }}
+{{- if $.Values.crds.keep }}
+{{- $_ := set $annotations "helm.sh/resource-policy" "keep" }}
+{{- end }}
+{{- $_ := set $crd.metadata "annotations" $annotations }}
+{{- $_ := set $crd.metadata "labels" (merge (default (dict) $crd.metadata.labels) (include "cms-operator.labels" $ | fromYaml)) }}
+---
+{{ toYaml $crd }}
+{{- end }}
+{{- end }}

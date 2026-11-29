@@ -1,0 +1,284 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: users.messaging.camelx.io
+spec:
+  group: messaging.camelx.io
+  names:
+    categories:
+    - camelx
+    kind: User
+    listKind: UserList
+    plural: users
+    singular: user
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.clusterRef.name
+      name: Cluster
+      type: string
+    - jsonPath: .status.username
+      name: Username
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.connectionSecretName
+      name: Connection
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: User is an account of a cluster, with the Secret that a Kafka
+          client connects with.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of User
+            properties:
+              clusterRef:
+                description: clusterRef names the Cluster, in the same namespace,
+                  that the account belongs to.
+                properties:
+                  name:
+                    description: name of the object.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: clusterRef cannot be changed
+                  rule: self == oldSelf
+              deletionPolicy:
+                default: Delete
+                description: |-
+                  deletionPolicy says what deleting this User does to the account: Delete removes it,
+                  Retain leaves it in the cluster.
+                enum:
+                - Retain
+                - Delete
+                type: string
+              scram:
+                default: {}
+                description: scram sets the SCRAM credentials of the account.
+                properties:
+                  mechanisms:
+                    description: |-
+                      mechanisms are the SCRAM mechanisms that the account can log in with. They default to
+                      those of its UserGroup, then to those of the cluster.
+                    items:
+                      description: ScramMechanism is a SASL mechanism of the SCRAM
+                        family that the broker accepts.
+                      enum:
+                      - SCRAM-SHA-256
+                      - SCRAM-SHA-512
+                      type: string
+                    maxItems: 2
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: set
+                  password:
+                    default: {}
+                    description: password says where the password of the account is.
+                    properties:
+                      rotateEvery:
+                        description: |-
+                          rotateEvery makes the operator replace the password at that interval. It applies only to
+                          a Secret that the operator created.
+                        type: string
+                      secretName:
+                        description: |-
+                          secretName is the Secret, of type kubernetes.io/basic-auth, that holds the password.
+                          A Secret of that name that exists is used as it is; otherwise the operator creates it
+                          with a random password. It defaults to <user>-password.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                    type: object
+                type: object
+              username:
+                description: |-
+                  username is the name that the client logs in with. It defaults to the name of the User
+                  and cannot be changed.
+                maxLength: 255
+                minLength: 1
+                pattern: ^[a-zA-Z0-9._@-]+$
+                type: string
+            required:
+            - clusterRef
+            type: object
+            x-kubernetes-validations:
+            - message: username cannot be set, changed or removed after creation
+              rule: has(self.username) == has(oldSelf.username) && (!has(self.username)
+                || self.username == oldSelf.username)
+          status:
+            description: status defines the observed state of User
+            properties:
+              conditions:
+                description: 'conditions describe the state of the account: Ready.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              connectionSecretName:
+                description: connectionSecretName is the Secret that holds what a
+                  Kafka client needs to connect.
+                type: string
+              lastAppliedAt:
+                description: lastAppliedAt is when the credentials were last written
+                  to the cluster.
+                format: date-time
+                type: string
+              mechanisms:
+                description: mechanisms are the SCRAM mechanisms that the account
+                  has in the cluster.
+                items:
+                  description: ScramMechanism is a SASL mechanism of the SCRAM family
+                    that the broker accepts.
+                  enum:
+                  - SCRAM-SHA-256
+                  - SCRAM-SHA-512
+                  type: string
+                type: array
+                x-kubernetes-list-type: set
+              observedGeneration:
+                description: observedGeneration is the generation of the spec that
+                  this status describes.
+                format: int64
+                type: integer
+              passwordSecretName:
+                description: passwordSecretName is the Secret that holds the password.
+                type: string
+              passwordSetAt:
+                description: passwordSetAt is when the operator last generated the
+                  password.
+                format: date-time
+                type: string
+              secrets:
+                description: 'secrets are the Secrets of the User: what each holds,
+                  the keys to read, and who made it.'
+                items:
+                  description: 'SecretStatus names a Secret that a resource reads
+                    or writes: where to find a credential.'
+                  properties:
+                    createdBy:
+                      description: |-
+                        createdBy is operator for a Secret that the operator wrote, cert-manager for a certificate
+                        that cert-manager issues, and user for a Secret that the operator was given.
+                      type: string
+                    holds:
+                      description: |-
+                        holds is what the Secret is for: admin-account, certificate, storage-credentials,
+                        storage-url, password or connection.
+                      type: string
+                    keys:
+                      description: keys are the keys of the Secret that hold it.
+                      items:
+                        type: string
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    name:
+                      description: name of the Secret, in the namespace of the resource.
+                      type: string
+                  required:
+                  - createdBy
+                  - holds
+                  - name
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              username:
+                description: username is the name that the client logs in with.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

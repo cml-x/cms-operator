@@ -1,0 +1,8 @@
+# Packaged charts and fetched dependencies — built by the release workflow, never committed.
+*.tgz
+**/charts/*.tgz
+**/Chart.lock
+
+# Local renders
+/tmp/
+*.rendered.yaml

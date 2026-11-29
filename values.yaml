@@ -1,0 +1,79 @@
+# Names the chart's objects. Empty means the release name.
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/cml-x/messaging-operator
+  # Empty means the chart's appVersion, the operator its CRDs were taken from. Another tag runs
+  # an operator against CRDs of another version: change both together, by changing the chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Secrets that pull the operator image. The image is public, so none is needed by default.
+imagePullSecrets: []
+
+crds:
+  # Installs and upgrades the CRDs of messaging.camelx.io with the release. Turn it off only
+  # when they are installed some other way, before the chart.
+  install: true
+  # Keeps the CRDs when the release is uninstalled. Deleting a CRD deletes every resource of its
+  # kind, in every namespace: every Cluster, User and Topic, and with them their brokers.
+  keep: true
+
+# More than one replica gives a standby: one operator works at a time, elected through a Lease
+# in the release namespace. Install the chart once per Kubernetes cluster, never in two
+# namespaces: two releases would elect a leader each and both act on the same resources.
+replicas: 1
+
+serviceAccount:
+  # Empty means the full name of the release.
+  name: ""
+  annotations: {}
+
+rbac:
+  # Adds the rights on clusters, users, topics and usergroups to the Kubernetes roles admin,
+  # edit and view, so that whoever administers or edits a namespace can manage CMS in it.
+  aggregateToDefaultRoles: true
+
+logging:
+  # debug, info or error.
+  level: info
+  # json or console.
+  format: json
+
+metrics:
+  # Serves the operator's metrics on HTTPS, to clients whose token may get /metrics: the
+  # ClusterRole <name>-metrics-reader, bound to the Prometheus service account.
+  enabled: true
+  port: 8443
+  serviceMonitor:
+    # Needs the Prometheus operator (monitoring.coreos.com/v1).
+    enabled: false
+    interval: 30s
+    labels: {}
+  networkPolicy:
+    # Admits the scrapes from the namespaces with these labels, and nothing else, to the
+    # operator pods.
+    enabled: false
+    namespaceLabels:
+      metrics: enabled
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
+
+# Arguments and environment added to the manager, for what has no value of its own.
+extraArgs: []
+extraEnv: []
+
+podAnnotations: {}
+podLabels: {}
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
